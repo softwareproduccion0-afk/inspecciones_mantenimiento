@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inspecciones Integrales - Área de Mantenimiento | Falcon Farms</title>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+  <style>
+    :root {
+      --verde: #2a8b37;
+      --verde-oscuro: #1e6627;
+      --gris-borde: #cbd5e1;
+      --gris-fondo: #f4f6f8;
+      --rojo: #c62828;
+      --texto: #1e293b;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { margin: 0; background: var(--gris-fondo); color: var(--texto); padding: 15px; }
+    .container {
+      max-width: 1220px; margin: auto; background: #fff;
+      border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+      padding: 20px; border-top: 6px solid var(--verde);
+    }
+    .header {
+      display: flex; flex-wrap: wrap; justify-content: space-between;
+      align-items: center; border-bottom: 2px solid var(--verde);
+      padding-bottom: 15px; margin-bottom: 20px; gap: 10px;
+    }
+    .header h1 { margin: 0; font-size: 1.25rem; color: var(--verde-oscuro); }
+    .header p { margin: 4px 0 0; font-size: 0.9rem; color: #555; }
+    .badge {
+      background: #e8f5e9; color: var(--verde-oscuro); padding: 6px 12px;
+      border-radius: 6px; font-size: 0.82rem; font-weight: bold; border: 1px solid var(--verde);
+    }
+    .meta-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 15px; margin-bottom: 20px; background: #f8fafc; padding: 15px;
+      border-radius: 8px; border: 1px solid var(--gris-borde);
+    }
+    .field label { display: block; font-size: 0.85rem; font-weight: 700; margin-bottom: 5px; }
+    .field input, .field textarea {
+      width: 100%; padding: 9px 12px; border: 1px solid #94a3b8;
+      border-radius: 6px; font-size: 0.95rem;
+    }
+    .section-title {
+      background: var(--verde); color: #fff; padding: 10px 14px;
+      font-weight: 700; border-radius: 6px 6px 0 0; margin-top: 25px;
+      display: flex; justify-content: space-between; font-size: 0.98rem;
+    }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--gris-borde); border-top: none; }
+    table { width: 100%; border-collapse: collapse; min-width: 880px; }
+    th, td { border: 1px solid var(--gris-borde); padding: 8px; font-size: 0.88rem; vertical-align: middle; }
+    th { background: #e2e8f0; text-align: center; font-weight: 700; }
+    td.num { text-align: center; font-weight: bold; width: 45px; }
+    td.aspecto { font-weight: 600; background: #f8fafc; width: 150px; }
+    select.eval {
+      width: 100%; padding: 6px; border-radius: 5px; border: 1px solid #94a3b8;
+      font-weight: 600; cursor: pointer;
+    }
+    select.eval[data-val="VACIO"] { background: #ffffff; color: #334155; border-color: #94a3b8; }
+    select.eval[data-val="CUMPLE"] { background: #dcfce7; color: #166534; border-color: #22c55e; }
+    select.eval[data-val="NO_CUMPLE"] { background: #fee2e2; color: #991b1b; border-color: #ef4444; }
+    select.eval[data-val="NA"] { background: #f1f5f9; color: #475569; }
+    .obs-cell { display: flex; flex-direction: column; gap: 6px; }
+    .obs-row { display: flex; gap: 6px; align-items: center; }
+    input.obs { flex: 1; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 4px; min-width: 140px; }
+    .btn-foto {
+      background: #e2e8f0; color: #1e293b; border: 1px solid #94a3b8;
+      padding: 6px 10px; border-radius: 5px; font-size: 0.8rem; font-weight: 700;
+      cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .btn-foto:hover { background: #cbd5e1; }
+    .btn-foto.cargada { background: #dcfce7; color: #166534; border-color: #22c55e; }
+    .preview-wrap { display: none; align-items: center; gap: 8px; }
+    .preview-wrap img {
+      width: 48px; height: 48px; object-fit: cover; border-radius: 4px; border: 1px solid #94a3b8;
+    }
+    .btn-quitar-foto {
+      background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5;
+      padding: 3px 7px; border-radius: 4px; font-size: 0.75rem; cursor: pointer;
+    }
+    tr.total-row td { background: #ecfdf5; font-weight: 700; text-align: center; color: #065f46; }
+    .dictamen-box {
+      margin-top: 25px; background: #f8fafc; border: 1px solid var(--gris-borde);
+      border-radius: 8px; padding: 16px;
+    }
+    .dictamen-box h3 { margin-top: 0; color: var(--verde-oscuro); }
+    .actions {
+      display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; justify-content: flex-end;
+    }
+    button.main-btn {
+      padding: 12px 20px; border: none; border-radius: 7px; font-size: 0.95rem;
+      font-weight: 700; cursor: pointer; transition: 0.2s;
+    }
+    .btn-dictamen { background: #334155; color: #fff; }
+    .btn-dictamen:hover { background: #1e293b; }
+    .btn-save { background: var(--verde); color: #fff; }
+    .btn-save:hover { background: var(--verde-oscuro); }
+    .btn-excel { background: #0f766e; color: #fff; }
+    .btn-excel:hover { background: #115e59; }
+    #estadoEnvio {
+      margin-top: 12px; font-weight: 600; padding: 10px; border-radius: 6px;
+      display: none; word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div>
+      <h1>FALCON FARMS DE COLOMBIA SA - FINCA TORREMOLINOS</h1>
+      <p>INSPECCIONES INTEGRALES PARA ÁREA DE MANTENIMIENTO</p>
+    </div>
+    <div class="badge">Versión 1 | Frecuencia: Cada 4 meses</div>
+  </div>
+
+  <div class="meta-grid">
+    <div class="field">
+      <label for="fechaInspeccion">FECHA DE INSPECCIÓN *</label>
+      <input type="date" id="fechaInspeccion" required>
+    </div>
+    <div class="field">
+      <label for="realizoInspeccion">REALIZÓ INSPECCIÓN (Nombre completo) *</label>
+      <input type="text" id="realizoInspeccion" placeholder="Ej: Juan Pérez" required>
+    </div>
+  </div>
+
+  <div id="formularioBloques"></div>
+
+  <div class="dictamen-box">
+    <h3>Dictamen Técnico / Resumen de Hallazgos</h3>
+    <p style="font-size:0.85rem; color:#475569; margin-top:-6px;">
+      Se genera automáticamente con los porcentajes y los ítems marcados en <b>No cumple</b>. Puedes editarlo antes de guardar.
+    </p>
+    <div class="field">
+      <textarea id="textoDictamen" rows="6" placeholder="Haz clic en 'Generar / Actualizar Dictamen' o completa la inspección..."></textarea>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button type="button" class="main-btn btn-dictamen" onclick="generarDictamen()">Generar / Actualizar Dictamen</button>
+    <button type="button" class="main-btn btn-excel" onclick="exportarExcel()">Descargar Formato Excel</button>
+    <button type="button" class="main-btn btn-save" id="btnGuardar" onclick="enviarABaseDatos()">Guardar en Base de Datos</button>
+  </div>
+
+  <div id="estadoEnvio"></div>
+</div>
+
+<script>
+  const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx7WjHxsz95n6kyFsRwzvKFz4me6u80eXlYLaJNVbH39zYD48WhNRWpNFv-RXPsTARg7g/exec";
+
+  const FOTOS_ITEMS = {};
+
+  const ESTRUCTURA = [
+    {
+      id: "instalaciones",
+      titulo: "INSTALACIONES",
+      items: [
+        { aspecto: "Infraestructura", num: 1, texto: "Encerramiento seguro que evite intrusión" },
+        { aspecto: "Infraestructura", num: 2, texto: "Paredes o encerramiento en material lavable o incombustibles." },
+        { aspecto: "Infraestructura", num: 3, texto: "Piso No absorbente y de fácil limpieza" },
+        { aspecto: "Infraestructura", num: 4, texto: "Techo Sin goteras" },
+        { aspecto: "Infraestructura", num: 5, texto: "Puerta con candado o cerradura de seguridad" },
+        { aspecto: "Infraestructura", num: 6, texto: "Vías de circulación y de trabajo definidas" },
+        { aspecto: "Ventilación e Iluminación", num: 7, texto: "Natural suficiente" },
+        { aspecto: "Ventilación e Iluminación", num: 8, texto: "Interna artificial suficiente, bombillas en buen estado" },
+        { aspecto: "Ventilación e Iluminación", num: 9, texto: "Externa artificial suficiente para áreas críticas." },
+        { aspecto: "Instalaciones eléctricas", num: 10, texto: "Cajas y enchufes asegurados y sin riesgo eléctrico" },
+        { aspecto: "Instalaciones eléctricas", num: 11, texto: "Cajas con señalización informativa de riesgo eléctrico." },
+        { aspecto: "Instalaciones eléctricas", num: 12, texto: "Cableados, enchufes y conexiones sin peladuras, sin corrosión y entubado (Aplica para extensiones eléctricas)" },
+        { aspecto: "Señalización", num: 19, texto: "Prohibitiva: Comer, fumar, Acceso Restringido, IRES" },
+        { aspecto: "Señalización", num: 20, texto: "Informativa de acuerdo a los riesgos, incluyendo obligatoriedad de uso de EPPs" },
+        { aspecto: "Señalización", num: 21, texto: "De emergencia (Ruta de evacuación, extintores, camilla, pto de encuentro, salida de emergencia" }
+      ]
+    },
+    {
+      id: "proceso",
+      titulo: "PROCESO",
+      items: [
+        { aspecto: "Almacenamiento de insumos o producto", num: 1, texto: "Almacenamiento ordenado y compatible según insumo o sustancias químicas" },
+        { aspecto: "Almacenamiento de insumos o producto", num: 2, texto: "Sin evidencia de derrames en piso, mesón o estanterías o derrames contenidos." },
+        { aspecto: "Almacenamiento de insumos o producto", num: 3, texto: "Almacenamiento de combustibles confinado, señalizado, rotulado." },
+        { aspecto: "Almacenamiento de insumos o producto", num: 4, texto: "Envases identificados según su contenido" },
+        { aspecto: "Orden, aseo y manejo de residuos", num: 5, texto: "Área Limpia (Se aceptan residuos de la operación)" },
+        { aspecto: "Orden, aseo y manejo de residuos", num: 6, texto: "Correcto almacenamiento de herramientas y máquinas" },
+        { aspecto: "Orden, aseo y manejo de residuos", num: 7, texto: "Separación de residuos peligrosos, reciclables y no aprovechables" },
+        { aspecto: "Infor. seguridad", num: 9, texto: "Hojas de seguridad disponibles" },
+        { aspecto: "Infor. seguridad", num: 10, texto: "Normas de seguridad publicadas y aplicadas" },
+        { aspecto: "Atención Emergencias", num: 11, texto: "Extintor ubicado según mapa del plan de emergencias, acorde al riesgo, señalizado, presurizado y vigente." },
+        { aspecto: "Atención Emergencias", num: 12, texto: "Kit antiderrames" },
+        { aspecto: "Roedores / vectores", num: 13, texto: "Trampas para roedores ubicadas según programa y con Sebos" },
+        { aspecto: "Roedores / vectores", num: 14, texto: "Trampas para roedores con señalización de riesgo químico" }
+      ]
+    },
+    {
+      id: "personas",
+      titulo: "PERSONAS",
+      items: [
+        { aspecto: "EPPs", num: 1, texto: "Acordes al riesgo y completos" },
+        { aspecto: "EPPs", num: 2, texto: "Correcto uso de EPP" },
+        { aspecto: "EPPs", num: 3, texto: "Almacenamiento de EPP que evite su deterioro o contaminación" },
+        { aspecto: "Otros", num: 4, texto: "Uso de carné de la empresa" },
+        { aspecto: "Otros", num: 5, texto: "Conocimiento de normas de seguridad y procedimientos de emergencia" },
+        { aspecto: "Otros", num: 6, texto: "No presencia de alimentos en zona de trabajo" },
+        { aspecto: "Otros", num: 7, texto: "Conocimiento en normas para el manejo de residuos" }
+      ]
+    }
+  ];
+
+  document.getElementById("fechaInspeccion").valueAsDate = new Date();
+
+  function renderFormulario() {
+    const contenedor = document.getElementById("formularioBloques");
+    let html = "";
+
+    ESTRUCTURA.forEach((bloque) => {
+      html += `
+        <div class="section-title">
+          <span>${bloque.titulo}</span>
+          <span>Frecuencia recomendada: Cada 4 meses</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Aspectos</th>
+                <th>N°</th>
+                <th>ITEMS DE CONTROL</th>
+                <th style="width:135px;">Taller</th>
+                <th style="width:135px;">Carpintería</th>
+                <th style="width:290px;">Observaciones y Evidencia</th>
+              </tr>
+            </thead>
+            <tbody>
+      `;
+
+      bloque.items.forEach((item, idx) => {
+        const key = `${bloque.id}_${idx}`;
+
+        html += `
+          <tr>
+            <td class="aspecto">${item.aspecto}</td>
+            <td class="num">${item.num}</td>
+            <td>${item.texto}</td>
+            <td>
+              <select class="eval" id="taller_${key}" data-bloque="${bloque.id}" data-area="taller" data-val="VACIO"
+                onchange="actualizarCalculos(this)">
+                <option value="VACIO" selected>— Seleccionar —</option>
+                <option value="CUMPLE">✓ Cumple</option>
+                <option value="NO_CUMPLE">✗ No cumple</option>
+                <option value="NA">N/A</option>
+              </select>
+            </td>
+            <td>
+              <select class="eval" id="carp_${key}" data-bloque="${bloque.id}" data-area="carpinteria" data-val="VACIO"
+                onchange="actualizarCalculos(this)">
+                <option value="VACIO" selected>— Seleccionar —</option>
+                <option value="CUMPLE">✓ Cumple</option>
+                <option value="NO_CUMPLE">✗ No cumple</option>
+                <option value="NA">N/A</option>
+              </select>
+            </td>
+            <td>
+              <div class="obs-cell">
+                <div class="obs-row">
+                  <input type="text" class="obs" id="obs_${key}" placeholder="Observación...">
+                  <label class="btn-foto" id="lbl_foto_${key}" title="Tomar o subir foto">
+                    📷 Foto
+                    <input type="file" accept="image/*" capture="environment" style="display:none;"
+                      onchange="procesarFoto(event, '${key}')">
+                  </label>
+                </div>
+                <div class="preview-wrap" id="prev_wrap_${key}">
+                  <img id="prev_img_${key}" src="" alt="Evidencia">
+                  <button type="button" class="btn-quitar-foto" onclick="quitarFoto('${key}')">Quitar</button>
+                </div>
+              </div>
+            </td>
+          </tr>
+        `;
+      });
+
+      html += `
+              <tr class="total-row">
+                <td colspan="3" style="text-align:right;">TOTAL REQUISITOS QUE APLICAN</td>
+                <td id="aplican_taller_${bloque.id}">0</td>
+                <td id="aplican_carp_${bloque.id}">0</td>
+                <td></td>
+              </tr>
+              <tr class="total-row">
+                <td colspan="3" style="text-align:right;">% CUMPLIMIENTO</td>
+                <td id="porc_taller_${bloque.id}">0%</td>
+                <td id="porc_carp_${bloque.id}">0%</td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+    });
+
+    contenedor.innerHTML = html;
+    calcularTotales();
+  }
+
+  function procesarFoto(event, key) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement("canvas");
+        const maxSide = 700;
+        let width = img.width;
+        let height = img.height;
+
+        if (width > height && width > maxSide) {
+          height = Math.round((height * maxSide) / width);
+          width = maxSide;
+        } else if (height > maxSide) {
+          width = Math.round((width * maxSide) / height);
+          height = maxSide;
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const comprimida = canvas.toDataURL("image/jpeg", 0.65);
+        FOTOS_ITEMS[key] = comprimida;
+
+        document.getElementById(`prev_img_${key}`).src = comprimida;
+        document.getElementById(`prev_wrap_${key}`).style.display = "flex";
+        const lbl = document.getElementById(`lbl_foto_${key}`);
+        lbl.classList.add("cargada");
+        lbl.childNodes[0].nodeValue = "✓ Foto ";
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function quitarFoto(key) {
+    delete FOTOS_ITEMS[key];
+    document.getElementById(`prev_img_${key}`).src = "";
+    document.getElementById(`prev_wrap_${key}`).style.display = "none";
+    const lbl = document.getElementById(`lbl_foto_${key}`);
+    lbl.classList.remove("cargada");
+    lbl.childNodes[0].nodeValue = "📷 Foto ";
+  }
+
+  function actualizarCalculos(selectEl) {
+    selectEl.setAttribute("data-val", selectEl.value);
+    calcularTotales();
+  }
+
+  function calcularTotales() {
+    const resumen = {};
+
+    ESTRUCTURA.forEach((bloque) => {
+      let aplicanT = 0, cumpleT = 0;
+      let aplicanC = 0, cumpleC = 0;
+
+      bloque.items.forEach((_, idx) => {
+        const key = `${bloque.id}_${idx}`;
+        const vT = document.getElementById(`taller_${key}`).value;
+        const vC = document.getElementById(`carp_${key}`).value;
+
+        if (vT === "CUMPLE" || vT === "NO_CUMPLE") {
+          aplicanT++;
+          if (vT === "CUMPLE") cumpleT++;
+        }
+        if (vC === "CUMPLE" || vC === "NO_CUMPLE") {
+          aplicanC++;
+          if (vC === "CUMPLE") cumpleC++;
+        }
+      });
+
+      const porcT = aplicanT > 0 ? Math.round((cumpleT / aplicanT) * 100) : 0;
+      const porcC = aplicanC > 0 ? Math.round((cumpleC / aplicanC) * 100) : 0;
+
+      document.getElementById(`aplican_taller_${bloque.id}`).textContent = aplicanT;
+      document.getElementById(`aplican_carp_${bloque.id}`).textContent = aplicanC;
+      document.getElementById(`porc_taller_${bloque.id}`).textContent = porcT + "%";
+      document.getElementById(`porc_carp_${bloque.id}`).textContent = porcC + "%";
+
+      resumen[bloque.id] = {
+        taller: { aplican: aplicanT, cumplen: cumpleT, porcentaje: porcT },
+        carpinteria: { aplican: aplicanC, cumplen: cumpleC, porcentaje: porcC }
+      };
+    });
+
+    return resumen;
+  }
+
+  function recopilarDatos() {
+    const fecha = document.getElementById("fechaInspeccion").value;
+    const inspector = document.getElementById("realizoInspeccion").value.trim();
+    const totales = calcularTotales();
+    const items = [];
+    const hallazgos = [];
+
+    ESTRUCTURA.forEach((bloque) => {
+      bloque.items.forEach((item, idx) => {
+        const key = `${bloque.id}_${idx}`;
+        const vT = document.getElementById(`taller_${key}`).value;
+        const vC = document.getElementById(`carp_${key}`).value;
+        const obs = document.getElementById(`obs_${key}`).value.trim();
+        const foto = FOTOS_ITEMS[key] || "";
+
+        items.push({
+          key: key,
+          bloque: bloque.titulo,
+          aspecto: item.aspecto,
+          num: item.num,
+          texto: item.texto,
+          taller: vT === "VACIO" ? "" : vT,
+          carpinteria: vC === "VACIO" ? "" : vC,
+          observacion: obs,
+          fotoBase64: foto
+        });
+
+        if (vT === "NO_CUMPLE" || vC === "NO_CUMPLE") {
+          const zonas = [];
+          if (vT === "NO_CUMPLE") zonas.push("Taller");
+          if (vC === "NO_CUMPLE") zonas.push("Carpintería");
+          hallazgos.push(`- [${bloque.titulo} #${item.num} - ${zonas.join(" y ")}]: ${item.texto}${obs ? " (Obs: " + obs + ")" : ""}${foto ? " [Con evidencia fotográfica]" : ""}`);
+        }
+      });
+    });
+
+    return { fecha, inspector, totales, items, hallazgos, noCumpleCount: hallazgos.length };
+  }
+
+  function generarDictamen() {
+    const d = recopilarDatos();
+    const t = d.totales;
+    let texto = `DICTAMEN DE INSPECCIÓN INTEGRAL - ÁREA DE MANTENIMIENTO (${d.fecha || "Sin fecha"})\n`;
+    texto += `Inspector: ${d.inspector || "No registrado"}\n`;
+    texto += `Resultados de cumplimiento:\n`;
+    texto += `• Instalaciones: Taller ${t.instalaciones.taller.porcentaje}% | Carpintería ${t.instalaciones.carpinteria.porcentaje}%\n`;
+    texto += `• Proceso: Taller ${t.proceso.taller.porcentaje}% | Carpintería ${t.proceso.carpinteria.porcentaje}%\n`;
+    texto += `• Personas: Taller ${t.personas.taller.porcentaje}% | Carpintería ${t.personas.carpinteria.porcentaje}%\n\n`;
+
+    if (d.hallazgos.length === 0) {
+      texto += `CONCEPTO: CONFORME. No se evidenciaron desviaciones en los requisitos evaluados.`;
+    } else {
+      texto += `CONCEPTO: REQUIERE PLAN DE ACCIÓN (${d.hallazgos.length} hallazgo(s) detectado(s)):\n`;
+      texto += d.hallazgos.join("\n");
+    }
+
+    document.getElementById("textoDictamen").value = texto;
+    return texto;
+  }
+
+  async function enviarABaseDatos() {
+    const datos = recopilarDatos();
+    if (!datos.fecha || !datos.inspector) {
+      alert("Por favor completa la Fecha y el nombre de quien realizó la inspección.");
+      return;
+    }
+
+    if (!document.getElementById("textoDictamen").value.trim()) {
+      generarDictamen();
+    }
+    datos.dictamen = document.getElementById("textoDictamen").value.trim();
+
+    const btn = document.getElementById("btnGuardar");
+    const estado = document.getElementById("estadoEnvio");
+    btn.disabled = true;
+    btn.textContent = "Guardando datos y fotos...";
+
+    try {
+      const resp = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(datos)
+      });
+
+      const textoResp = await resp.text();
+      let jsonResp = null;
+      try {
+        jsonResp = JSON.parse(textoResp);
+      } catch (_) {}
+
+      estado.style.display = "block";
+      if (jsonResp && jsonResp.status === "error") {
+        estado.style.background = "#fee2e2";
+        estado.style.color = "#991b1b";
+        estado.textContent = "Error del servidor: " + jsonResp.message;
+      } else if (jsonResp && jsonResp.status === "ok") {
+        estado.style.background = "#dcfce7";
+        estado.style.color = "#166534";
+        estado.textContent = "✓ Guardado correctamente (" + jsonResp.id + "). Recarga o revisa tu Google Sheets.";
+      } else {
+        estado.style.background = "#fef9c3";
+        estado.style.color = "#854d0e";
+        estado.textContent = "Respuesta recibida (" + resp.status + "): " + textoResp;
+      }
+    } catch (error) {
+      estado.style.display = "block";
+      estado.style.background = "#fee2e2";
+      estado.style.color = "#991b1b";
+      estado.textContent = "Error al enviar los datos: " + error.message;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Guardar en Base de Datos";
+    }
+  }
+
+  async function exportarExcel() {
+    const d = recopilarDatos();
+    const dictamen = document.getElementById("textoDictamen").value.trim() || generarDictamen();
+
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Inspección Mantenimiento");
+
+    ws.columns = [
+      { width: 22 }, { width: 8 }, { width: 50 }, { width: 13 }, { width: 13 }, { width: 30 }, { width: 18 }
+    ];
+
+    ws.mergeCells("A1:G1");
+    ws.getCell("A1").value = "FALCON FARMS DE COLOMBIA SA - FINCA TORREMOLINOS | INSPECCIONES INTEGRALES ÁREA DE MANTENIMIENTO";
+    ws.getCell("A1").font = { bold: true, size: 11, color: { argb: "FFFFFFFF" } };
+    ws.getCell("A1").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2A8B37" } };
+    ws.getCell("A1").alignment = { horizontal: "center", vertical: "middle" };
+
+    ws.addRow(["FECHA:", d.fecha, "REALIZÓ INSPECCIÓN:", d.inspector, "VERSIÓN:", "1 (feb-26)", ""]);
+
+    const simbolo = (v) => v === "CUMPLE" ? "✓" : (v === "NO_CUMPLE" ? "✗" : (v === "NA" ? "N/A" : ""));
+
+    ESTRUCTURA.forEach((bloque) => {
+      ws.addRow([]);
+      const rSec = ws.addRow([bloque.titulo + " (Frecuencia recomendada: Cada 4 meses)"]);
+      ws.mergeCells(`A${rSec.number}:G${rSec.number}`);
+      rSec.getCell(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+      rSec.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2A8B37" } };
+
+      const rHead = ws.addRow(["Aspectos", "N°", "ITEMS DE CONTROL", "Taller", "Carpintería", "Observaciones", "Evidencia Foto"]);
+      rHead.eachCell(c => { c.font = { bold: true }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE2E8F0" } }; });
+
+      bloque.items.forEach((item, idx) => {
+        const key = `${bloque.id}_${idx}`;
+        const vT = document.getElementById(`taller_${key}`).value;
+        const vC = document.getElementById(`carp_${key}`).value;
+        const obs = document.getElementById(`obs_${key}`).value.trim();
+        const foto = FOTOS_ITEMS[key];
+
+        const row = ws.addRow([item.aspecto, item.num, item.texto, simbolo(vT), simbolo(vC), obs, ""]);
+        row.getCell(2).alignment = { horizontal: "center", vertical: "middle" };
+        row.getCell(4).alignment = { horizontal: "center", vertical: "middle" };
+        row.getCell(5).alignment = { horizontal: "center", vertical: "middle" };
+
+        if (foto) {
+          row.height = 65;
+          const imgId = wb.addImage({ base64: foto, extension: "jpeg" });
+          ws.addImage(imgId, {
+            tl: { col: 6.1, row: row.number - 0.9 },
+            ext: { width: 80, height: 80 }
+          });
+        }
+      });
+
+      const tot = d.totales[bloque.id];
+      const rAp = ws.addRow(["", "", "TOTAL REQUISITOS QUE APLICAN", tot.taller.aplican, tot.carpinteria.aplican, "", ""]);
+      const rPo = ws.addRow(["", "", "% CUMPLIMIENTO", tot.taller.porcentaje + "%", tot.carpinteria.porcentaje + "%", "", ""]);
+      [rAp, rPo].forEach(r => r.eachCell(c => { c.font = { bold: true }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFECFDF5" } }; }));
+    });
+
+    ws.addRow([]);
+    const rDic = ws.addRow(["DICTAMEN FINAL:"]);
+    rDic.getCell(1).font = { bold: true };
+    const rDicTxt = ws.addRow([dictamen]);
+    ws.mergeCells(`A${rDicTxt.number}:G${rDicTxt.number}`);
+    rDicTxt.getCell(1).alignment = { wrapText: true };
+    rDicTxt.height = 95;
+
+    const buffer = await wb.xlsx.writeBuffer();
+    saveAs(new Blob([buffer]), `Inspeccion_Mantenimiento_${d.fecha || "sin_fecha"}.xlsx`);
+  }
+
+  renderFormulario();
+</script>
+</body>
+</html>
